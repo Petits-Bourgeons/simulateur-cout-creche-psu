@@ -866,7 +866,7 @@
     </div>
 
     <div class="disclaimer">
-      <strong>Avertissement réglementaire &amp; Confidentialité :</strong> Cette simulation est fournie à titre strictement indicatif sur la base du barème national CNAF (Prestation de Service Unique — PSU) applicable aux établissements d'accueil du jeune enfant (EAJE) en accueil collectif et en crèche parentale. Le tarif horaire définitif est établi par le gestionnaire de votre crèche à partir de vos revenus annuels de référence N-2 consultés sur la base CAF (service CDAP), du contrat d'accueil mensualisé et des dispositions du règlement de fonctionnement. Aucune donnée saisie n'est enregistrée ni transmise à un serveur.
+      <strong>Avertissement réglementaire &amp; Confidentialité :</strong> Cette simulation est fournie à titre strictement indicatif sur la base du barème national CNAF (Prestation de Service Unique — PSU) applicable aux établissements d'accueil du jeune enfant (EAJE) en accueil collectif et en crèche parentale. Le tarif horaire définitif est établi par le gestionnaire de votre crèche à partir de vos revenus annuels de référence N-2 consultés sur la base CAF (service CDAP), du contrat d'accueil mensualisé et des dispositions du règlement de fonctionnement. Aucune donnée saisie n'est enregistrée ni transmise à un serveur. Une mesure d'audience anonyme et sans cookie (GoatCounter) compte uniquement le nombre de visites et de simulations.
     </div>
   </div>
 
@@ -1255,6 +1255,20 @@
     });
 
     syncControlsFromState();
+  </script>
+
+  <!-- Mesure d'audience anonyme, sans cookie : visites + 1 événement "simulation" par visite -->
+  <script data-goatcounter="https://petits-bourgeons.goatcounter.com/count"
+          async src="//gc.zgo.at/count.js"></script>
+  <script>
+    let simulationCounted = false;
+    function countSimulation(e) {
+      if (simulationCounted || !e.isTrusted || !window.goatcounter?.count) return;
+      simulationCounted = true;
+      window.goatcounter.count({ path: "simulation", title: "Simulation lancée", event: true });
+    }
+    document.addEventListener("input", countSimulation);
+    document.addEventListener("change", countSimulation);
   </script>
 </body>
 </html>
