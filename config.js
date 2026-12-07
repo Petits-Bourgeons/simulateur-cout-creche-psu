@@ -29,7 +29,7 @@ window.SIMULATOR_CONFIG = {
   defaults: {
     cafAnnualIncome: 45000,
     children: 1,
-    parentalCare: false,
+    parentalCare: true,
     singleParent: false,
     aeeh: false,
     mode: "monthly",
