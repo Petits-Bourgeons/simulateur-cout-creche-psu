@@ -649,6 +649,31 @@
               <span>7</span>
               <span>8+</span>
             </div>
+            <p class="hint">
+              Tous vos enfants à charge, y compris ceux qui ne sont pas à la crèche : c'est ce nombre qui détermine le rang retenu par la CAF, donc le taux d'effort.
+            </p>
+
+            <div class="control-header" style="margin-top:20px;">
+              <label for="caredChildrenSlider">Dont accueillis à la crèche</label>
+              <div class="value-box">
+                <input type="number" id="caredChildrenNum" min="1" max="10" step="1" value="1" />
+                <span>enfant(s)</span>
+              </div>
+            </div>
+            <input type="range" id="caredChildrenSlider" min="1" max="8" step="1" value="1" />
+            <div class="range-bounds">
+              <span>1</span>
+              <span>2</span>
+              <span>3</span>
+              <span>4</span>
+              <span>5</span>
+              <span>6</span>
+              <span>7</span>
+              <span>8+</span>
+            </div>
+            <p class="hint">
+              Le coût et le crédit d'impôt sont calculés sur ces enfants-là, à horaires identiques. En accueillir plus que vous n'en avez à charge relève le nombre du dessus.
+            </p>
 
             <div class="toggle-row" role="group" aria-label="Type de structure d'accueil">
               <button type="button" class="choice-btn active" id="btnCollective" aria-pressed="true">
@@ -898,6 +923,7 @@
     const DEFAULTS = {
       cafAnnualIncome: 45000,
       children: 1,
+      caredChildren: 1,
       parentalCare: false,
       singleParent: false,
       aeeh: false,
@@ -925,6 +951,8 @@
       capBadge: document.getElementById("capBadge"),
       childrenSlider: document.getElementById("childrenSlider"),
       childrenNum: document.getElementById("childrenNum"),
+      caredChildrenSlider: document.getElementById("caredChildrenSlider"),
+      caredChildrenNum: document.getElementById("caredChildrenNum"),
       btnCollective: document.getElementById("btnCollective"),
       btnParental: document.getElementById("btnParental"),
       btnCouple: document.getElementById("btnCouple"),
@@ -1051,7 +1079,12 @@
         el.weeklySummary.textContent = `Total hebdomadaire : ${weeklyHours.toLocaleString("fr-FR")} h/semaine × ${weeks} sem. ÷ 12 = ${monthlyHours.toFixed(2).replace(".", ",")} h/mois`;
       }
 
-      const monthlyTotal = hourly * monthlyHours;
+      // Le tarif horaire depend du rang, donc du foyer ; le nombre de contrats
+      // depend des seuls enfants reellement accueillis. Confondre les deux
+      // faisait payer un enfant et defiscaliser pour toute la fratrie.
+      const caredChildren = Math.max(1, Math.min(state.caredChildren, state.children));
+      const monthlyPerChild = hourly * monthlyHours;
+      const monthlyTotal = monthlyPerChild * caredChildren;
       const annualTotal = monthlyTotal * 12;
 
       el.monthlyRawIncome.textContent = `${fmtEur(rawMonthly)} / mois`;
@@ -1082,13 +1115,16 @@
           : "Crèche collective (rang standard)";
 
       el.monthlyCost.innerHTML = `${fmtEur(monthlyTotal)} <span style="font-size:1rem; font-weight:500;">/ mois</span>`;
-      el.annualCost.textContent = `Soit environ ${fmtEur(annualTotal)} par an`;
+      el.annualCost.textContent =
+        caredChildren > 1
+          ? `Soit environ ${fmtEur(annualTotal)} par an, pour ${caredChildren} enfants à ${fmtEur(monthlyPerChild)} / mois chacun`
+          : `Soit environ ${fmtEur(annualTotal)} par an`;
       el.hourlyRate.textContent = `${fmtEur(hourly)} / h`;
       el.effortRateDisplay.textContent = fmtRatePct(effortRate);
 
       el.taxCreditDetails.style.display = state.taxCredit ? "block" : "none";
       if (state.taxCredit) {
-        const capAnnual = TAX_CREDIT_CAP_PER_CHILD * state.children;
+        const capAnnual = TAX_CREDIT_CAP_PER_CHILD * caredChildren;
         const eligibleAnnualExpenses = Math.min(annualTotal, capAnnual);
         const annualCredit = eligibleAnnualExpenses * TAX_CREDIT_RATE;
         const monthlyCredit = annualCredit / 12;
@@ -1124,6 +1160,8 @@
       el.cafIncomeNum.value = state.cafAnnualIncome;
       el.childrenSlider.value = Math.min(8, state.children);
       el.childrenNum.value = state.children;
+      el.caredChildrenSlider.value = Math.min(8, state.caredChildren);
+      el.caredChildrenNum.value = state.caredChildren;
 
       el.btnCollective.classList.toggle("active", !state.parentalCare);
       el.btnCollective.setAttribute("aria-pressed", String(!state.parentalCare));
@@ -1170,14 +1208,45 @@
       compute();
     });
 
+    /**
+     * Les deux nombres se tiennent : on ne garde pas plus d'enfants qu'on n'en
+     * a a charge. Plutot que de bloquer un curseur — ce qui le fait passer
+     * pour casse —, chacun pousse l'autre dans le sens ou c'est vrai.
+     */
+    const accorderCurseurs = (meneur) => {
+      if (meneur === "gardes") {
+        state.children = Math.max(state.children, state.caredChildren);
+      } else {
+        state.caredChildren = Math.min(state.caredChildren, state.children);
+      }
+      state.children = Math.min(10, Math.max(1, state.children));
+      state.caredChildren = Math.max(1, state.caredChildren);
+      el.childrenSlider.value = Math.min(8, state.children);
+      el.childrenNum.value = state.children;
+      el.caredChildrenSlider.value = Math.min(8, state.caredChildren);
+      el.caredChildrenNum.value = state.caredChildren;
+    };
+
+    el.caredChildrenSlider.addEventListener("input", (e) => {
+      state.caredChildren = Number(e.target.value);
+      accorderCurseurs("gardes");
+      compute();
+    });
+
+    el.caredChildrenNum.addEventListener("input", (e) => {
+      state.caredChildren = Math.max(1, parseInt(e.target.value, 10) || 1);
+      accorderCurseurs("gardes");
+      compute();
+    });
+
     el.childrenSlider.addEventListener("input", (e) => {
       state.children = Number(e.target.value);
-      el.childrenNum.value = state.children;
+      accorderCurseurs("charge");
       compute();
     });
     el.childrenNum.addEventListener("input", (e) => {
       state.children = Math.min(10, Math.max(1, parseInt(e.target.value, 10) || 1));
-      el.childrenSlider.value = Math.min(8, state.children);
+      accorderCurseurs("charge");
       compute();
     });
 
